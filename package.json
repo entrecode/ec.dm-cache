@@ -1,29 +1,58 @@
 {
   "name": "ec.dm-cache",
-  "version": "0.13.1",
-  "description": "Module for Node.js to cache data manager entries with live updating/invalidation using AMQP. By entrecode.",
-  "main": "dm-cache.js",
-  "license": "none",
+  "version": "0.14.0",
   "private": true,
-  "scripts": {
-    "test": "NODE_ENV=testing mocha --recursive -R spec --timeout 5000 --exit"
-  },
+  "description": "Module for Node.js to cache data manager entries with live updating/invalidation using AMQP. By entrecode.",
   "repository": {
     "type": "git",
     "url": "git@github.com:entrecode/ec.dm-cache.git"
   },
+  "license": "UNLICENSED",
   "author": "deyhle@entrecode.de",
-  "devDependencies": {
-    "chai": "^4.4.1",
-    "chai-as-promised": "^7.1.1",
-    "mocha": "^10.2.0",
-    "sinon": "^17.0.1",
-    "sinon-chai": "^3.7.0"
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dm-cache.d.ts",
+        "default": "./dm-cache.js"
+      },
+      "require": {
+        "types": "./index.d.cts",
+        "default": "./index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./index.cjs",
+  "types": "./index.d.cts",
+  "files": [
+    "dm-cache.js",
+    "dm-cache.d.ts",
+    "index.cjs",
+    "index.d.cts",
+    "lib",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "bench": "node bench/ab.js",
+    "coverage": "NODE_ENV=testing node --test --experimental-test-coverage --test-coverage-include=\"dm-cache.js\" --test-coverage-include=\"lib/**\" --test-coverage-lines=100 --test-coverage-branches=98 --test-coverage-functions=100 test/*.test.js",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "test": "NODE_ENV=testing node --test --test-reporter=spec test/*.test.js",
+    "typecheck": "tsc -p test/types/tsconfig.json && tsc -p test/types/tsconfig.commonjs.json"
   },
   "dependencies": {
-    "cache-manager": "^4.1.0",
-    "cache-manager-redis-store": "entrecode/node-cache-manager-redis-store",
     "halfred": "^2.0.0",
-    "uuid": "^8.3.0"
+    "lodash": "^4.18.1",
+    "lru-cache": "^11.6.0",
+    "redis": "^6.4.0"
+  },
+  "devDependencies": {
+    "ec.sdk": "^0.42.2",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20.19"
   }
 }

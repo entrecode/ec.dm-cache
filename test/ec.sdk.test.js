@@ -1,45 +1,48 @@
-const sinon = require('sinon');
-const chai = require('chai');
-const sinonChai = require('sinon-chai');
-
-const SDKWrapper = require('../lib/ec.sdk');
-
-const expect = chai.expect;
-chai.use(sinonChai);
+import { describe, it, beforeEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import SDKWrapper from '../lib/ec.sdk.js';
+import { clubEntry, clubList } from './fixtures.js';
 
 const sdkMock = {
   shortID: '76de6263',
-  entry: sinon.spy((model, entryID, options) => Promise.resolve()),
-  entryList: sinon.spy((model, options) => Promise.resolve()),
+  entry: mock.fn(async () => {}),
+  entryList: mock.fn(async () => {}),
+  resolve: mock.fn(async () => ({ config: { title: 'dm' } })),
 };
 
 describe('ec.sdk.js', () => {
-  let sdk;
-  before(() => {
-    sdk = new SDKWrapper(sdkMock);
-  });
+  const sdk = new SDKWrapper(sdkMock);
   beforeEach(() => {
-    sdkMock.entry.resetHistory();
-    sdkMock.entryList.resetHistory();
+    sdkMock.entry.mock.resetCalls();
+    sdkMock.entryList.mock.resetCalls();
   });
-  it('getEntry', () =>
-    sdk.getEntry('title', 'id', { fields: ['prop'], levels: 2 }).then(() => {
-      expect(sdkMock.entry).to.have.been.calledWith('title', 'id', {
-        _levels: 2,
-        _fields: ['prop'],
-      });
-    }));
-  it('getEntry, without options', () =>
-    sdk.getEntry('title', 'id').then(() => {
-      expect(sdkMock.entry).to.have.been.calledWith('title', 'id');
-    }));
-  it('getEntries', () =>
-    sdk.getEntries('title', { _fields: ['prop1'] }).then(() => {
-      expect(sdkMock.entryList).to.have.been.calledWith('title', { _fields: ['prop1'] });
-    }));
+
+  it('exposes id and sdk', () => {
+    assert.equal(sdk.id, '76de6263');
+    assert.equal(sdk.sdk, sdkMock);
+  });
+
+  it('getEntry', async () => {
+    await sdk.getEntry('title', 'id', { fields: ['prop'], levels: 2 });
+    assert.deepEqual(sdkMock.entry.mock.calls[0].arguments, ['title', 'id', { _levels: 2, _fields: ['prop'] }]);
+  });
+
+  it('getEntry, without options', async () => {
+    await sdk.getEntry('title', 'id');
+    assert.deepEqual(sdkMock.entry.mock.calls[0].arguments, ['title', 'id', {}]);
+  });
+
+  it('getEntries', async () => {
+    await sdk.getEntries('title', { _fields: ['prop1'] });
+    assert.deepEqual(sdkMock.entryList.mock.calls[0].arguments, ['title', { _fields: ['prop1'] }]);
+  });
+
+  it('getDMConfig resolves the sdk', async () => {
+    assert.deepEqual(await sdk.getDMConfig(), { title: 'dm' });
+  });
 
   describe('findLinkedEntries', () => {
-    it('works', (done) => {
+    it('works', () => {
       const entry = {
         _links: {
           collection: [
@@ -157,16 +160,15 @@ describe('ec.sdk.js', () => {
       entry.getLinks = function getLinks(name) {
         return this._links[name];
       }.bind(entry);
-      expect(sdk.findLinkedEntries(entry)).to.deep.equal([
+      assert.deepEqual(sdk.findLinkedEntries(entry), [
         ['user_page', 'HJNcDXAPMZ'],
         ['user_page', 'ByB9PmRDGb'],
         ['user_page', 'SyqqD7CvMW'],
         ['user_page', 'BypcD7RwGW'],
         ['card', 'VkeJB2m6Gx'],
       ]);
-      done();
     });
-    it('works with levels', (done) => {
+    it('works with levels', () => {
       const entry = {
         _id: 'LnbjySf1rw',
         _created: '2023-12-08T11:26:58.774Z',
@@ -359,11 +361,43 @@ describe('ec.sdk.js', () => {
         _entryTitle: '6YearsOfBugs',
       };
       const result = sdk.findLinkedEntries(entry);
-      expect(result).to.deep.equal([
+      assert.deepEqual(result, [
         ['slide', 'Ro2gFsfMuv'],
         ['slide_image', 'D6_p7VRxLh'],
       ]);
-      done();
+    });
+
+    it('works with a real EntryResource', () => {
+      assert.deepEqual(sdk.findLinkedEntries(clubEntry(3)), [['region', 'region3']]);
+    });
+
+    it('returns one list per item for arrays', () => {
+      assert.deepEqual(sdk.findLinkedEntries(clubList(2).items), [[['region', 'region0']], [['region', 'region1']]]);
+    });
+
+    it('ignores non-objects', () => {
+      assert.deepEqual(sdk.findLinkedEntries(null), []);
+      assert.deepEqual(sdk.findLinkedEntries('id'), []);
+    });
+
+    it('single linked entry on level 2 yields pairs, not their characters', () => {
+      const child = {
+        _links: {
+          self: { href: 'https://dm.test/api/76de6263/child?_id=c1' },
+          '76de6263:child/target': { href: 'https://dm.test/api/76de6263/target?id=t1', name: 'target' },
+        },
+      };
+      const entry = {
+        child,
+        _links: {
+          self: { href: 'https://dm.test/api/76de6263/parent?_id=p1' },
+          '76de6263:parent/child': { href: 'https://dm.test/api/76de6263/child?id=c1', name: 'child' },
+        },
+      };
+      assert.deepEqual(sdk.findLinkedEntries(entry, 2), [
+        ['child', 'c1'],
+        ['target', 't1'],
+      ]);
     });
   });
 });
